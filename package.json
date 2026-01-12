@@ -1,0 +1,32 @@
+{
+  "name": "github-codebase-analyzer",
+  "version": "1.0.0",
+  "description": "Analyze GitHub repositories against custom markdown rule files",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "start": "node dist/index.js",
+    "analyze": "ts-node src/index.ts"
+  },
+  "keywords": [
+    "github",
+    "analyzer",
+    "code-quality",
+    "markdown-rules"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.6.0",
+    "commander": "^11.0.0",
+    "dotenv": "^16.3.1",
+    "simple-git": "^3.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.1"
+  }
+}
