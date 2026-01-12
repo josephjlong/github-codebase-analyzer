@@ -3,6 +3,7 @@ import path from 'path';
 import { program } from 'commander';
 import { RepositoryAnalyzer } from './analyzer.js';
 import { ReportGenerator } from './reportGenerator.js';
+import { DynamicRuleParser } from './dynamicRuleParser.js';
 
 async function main() {
   program
@@ -109,96 +110,13 @@ async function main() {
 
 function displayRules() {
   console.log('\n' + '='.repeat(60));
-  console.log('SITECORE CONTENT SDK NEXT.JS APP ROUTER - CODING STANDARDS');
+  console.log('CODING STANDARDS - DYNAMICALLY LOADED FROM MARKDOWN');
   console.log('='.repeat(60));
   console.log('');
 
-  const rules = [
-    {
-      category: 'TypeScript Standards',
-      items: [
-        'Use strict mode in tsconfig.json',
-        'Prefer explicit types over "any"',
-        'Use discriminated unions for complex state',
-        'Enable strict null checks',
-        'Enable strict function types',
-      ],
-    },
-    {
-      category: 'Naming Conventions',
-      items: [
-        'Variables/Functions: camelCase',
-        'Components: PascalCase',
-        'Constants: UPPER_SNAKE_CASE',
-        'Directories: kebab-case',
-        'Types/Interfaces: PascalCase',
-        'Booleans: prefix with is/has/can/should',
-      ],
-    },
-    {
-      category: 'Project Structure',
-      items: [
-        'src/app - App Router pages and layouts',
-        'src/components - UI components',
-        'src/lib - Configuration and utilities',
-        'src/i18n - Internationalization',
-        'src/types - TypeScript definitions',
-        'src/hooks - Custom React hooks',
-      ],
-    },
-    {
-      category: 'Component Development',
-      items: [
-        'Define Props interface for type safety',
-        'Use Server Components for data fetching',
-        'Use "use client" directive for interactivity',
-        'Validate field existence before rendering',
-        'Use Sitecore field components',
-        'Handle empty/null fields gracefully',
-      ],
-    },
-    {
-      category: 'Sitecore Integration',
-      items: [
-        'Use SitecoreClient for content fetching',
-        'Cache API responses appropriately',
-        'Handle content preview vs published content',
-        'Use Text, RichText, Image components',
-        'Access field values through jsonValue property',
-        'Proper error handling with try/catch',
-      ],
-    },
-    {
-      category: 'Error Handling',
-      items: [
-        'Wrap async/await in try/catch blocks',
-        'Throw Error objects, not strings',
-        'Handle edge cases with guard clauses',
-        'Provide meaningful error messages',
-      ],
-    },
-    {
-      category: 'Performance & Security',
-      items: [
-        'Use Next.js Image component for images',
-        'Respect prefers-reduced-motion',
-        'Never hardcode secrets/passwords',
-        'Sanitize user inputs',
-        'Avoid dangerouslySetInnerHTML',
-        'Use HTTPS for Sitecore connections',
-      ],
-    },
-  ];
-
-  rules.forEach((rule) => {
-    console.log(`\n📌 ${rule.category}`);
-    console.log('-'.repeat(40));
-    rule.items.forEach((item) => {
-      console.log(`  • ${item}`);
-    });
-  });
-
-  console.log('\n' + '='.repeat(60) + '\n');
+  // Initialize and display rules from markdown files
+  const rulesDisplay = DynamicRuleParser.displayRules();
+  console.log(rulesDisplay);
 }
 
 main().catch(console.error);

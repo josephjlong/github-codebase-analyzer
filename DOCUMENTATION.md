@@ -12,13 +12,15 @@ A powerful Node.js application that analyzes GitHub repositories against custom 
 - [Usage Guide](#usage-guide)
 - [Subdirectory Support](#subdirectory-support)
 - [Command Reference](#command-reference)
-- [Project Configuration](#project-configuration)
+- [Dynamic Rule System](#dynamic-rule-system)
 - [Supported Rules](#supported-rules)
 - [Understanding Violations](#understanding-violations)
 - [Report Structure](#report-structure)
-- [Workflow Examples](#workflow-examples)
-- [Troubleshooting](#troubleshooting)
 - [Project Structure](#project-structure)
+- [Workflow Examples](#workflow-examples)
+- [Development Guide](#development-guide)
+- [Troubleshooting](#troubleshooting)
+- [FAQ](#faq)
 
 ---
 
@@ -840,12 +842,260 @@ Validate all packages in a monorepo against standards.
 
 ---
 
+## Dynamic Rule System
+
+### Overview
+
+The analyzer uses a **dynamic rule system** that reads coding standards from markdown files instead of hardcoding them. This makes the system flexible and maintainable as rules evolve.
+
+### How It Works
+
+#### Rule Storage
+
+Rules are defined in markdown files in `src/rules/`:
+
+- `GitHub Copilot Instructions for Sitecore Content SDK Next.js App Router Project.md`
+- `GitHub Copilot Instructions for XM Cloud Starter Applications.md`
+
+#### Rule Loading
+
+The system automatically:
+
+1. Discovers all markdown files in `src/rules/`
+2. Parses rules from markdown structure
+3. Extracts rule metadata (ID, description, category, severity)
+4. Loads 153 rules into memory
+
+#### Rule Application
+
+During analysis:
+
+1. Rules are applied to each file
+2. Violations are detected
+3. Results include rule metadata from markdown
+4. Report is generated with suggestions
+
+### Components
+
+#### RuleExtractor (src/ruleExtractor.ts)
+
+- Loads markdown files from `src/rules/`
+- Intelligently parses rule definitions
+- Extracts rule metadata
+- Formats rules for display
+
+#### DynamicRuleParser (src/dynamicRuleParser.ts)
+
+- Initializes with extracted rules
+- Routes rules to appropriate checker functions
+- Applies rule-specific detection logic
+- Returns violations with rule metadata
+
+### Adding New Rules
+
+#### Quick (Markdown Only)
+
+Edit `src/rules/*.md` and add:
+
+```markdown
+## Your Category
+
+- **your-rule-name** - Description of what the rule checks
+  - Additional context or suggestions
+```
+
+The system automatically:
+
+1. Detects the new rule from markdown
+2. Creates a rule ID
+3. Infers severity from keywords
+4. Applies it during analysis
+
+#### Advanced (With Custom Logic)
+
+1. Add rule to markdown (as above)
+2. Add case in `DynamicRuleParser.applyRule()`
+3. Implement checker method
+4. Rebuild with `npm run build`
+
+Example:
+
+```typescript
+case 'your-rule-name':
+  violations.push(...this.checkYourRule(content, filePath, rule));
+  break;
+
+private static checkYourRule(
+  content: string,
+  filePath: string,
+  rule: ExtractedRule
+): Violation[] {
+  // Detection logic here
+}
+```
+
+### Rules Statistics
+
+- **Total Rules**: 153
+- **Categories**: 20+
+- **Markdown Files**: 2
+- **Lines of Documentation**: 600+
+
+---
+
+## Development Guide
+
+### Install dependencies
+
+```bash
+npm install
+```
+
+### Build
+
+```bash
+npm run build
+```
+
+### Run with TypeScript directly
+
+```bash
+npm run analyze https://github.com/Sitecore/xm-cloud-introduction
+```
+
+### Run compiled JavaScript
+
+```bash
+node dist/index.js analyze https://github.com/Sitecore/xm-cloud-introduction
+```
+
+### Development with Nodemon
+
+```bash
+npm run dev -- rules
+npm run dev -- analyze https://github.com/owner/repo
+```
+
+---
+
+## Advanced Topics
+
+### Custom Rule Logic
+
+For rules requiring pattern detection beyond simple text matching:
+
+1. Add rule to markdown in `src/rules/`
+2. Add case in `DynamicRuleParser.applyRule()`:
+   ```typescript
+   case 'your-rule-id':
+     violations.push(...this.checkYourRule(content, filePath, rule));
+     break;
+   ```
+3. Implement checker method with detection logic
+4. Return `Violation[]` array
+
+### Modifying Analysis Behavior
+
+Edit `src/analyzer.ts` to:
+
+- Change which file types are analyzed
+- Add/remove file exclusion patterns
+- Modify temporary directory location
+- Adjust clone behavior
+
+### Customizing Reports
+
+Edit `src/reportGenerator.ts` to:
+
+- Change report sections
+- Modify formatting
+- Add new summary statistics
+- Customize severity icons
+
+### Integration with External Tools
+
+The analyzer can be integrated with:
+
+- GitHub Actions for automated analysis
+- Pre-commit hooks for local checking
+- CI/CD pipelines for quality gates
+- Custom dashboards for reporting
+
+---
+
+## FAQ
+
+### How do I add a new rule?
+
+Edit one of the markdown files in `src/rules/` and add a bullet point with your rule. No code changes needed for basic rules. For rules requiring custom detection logic, also add a case in `DynamicRuleParser.applyRule()`.
+
+### Can I modify existing rules?
+
+Yes! Edit the markdown files in `src/rules/` to update descriptions, change severity, or remove rules. Rebuild and the changes take effect.
+
+### How many rules does the system check?
+
+The system currently checks **153 rules** loaded from two comprehensive markdown files covering Sitecore, Next.js, and general coding best practices.
+
+### Can I analyze private repositories?
+
+Currently, the analyzer works with public repositories. Private repository support would require authentication setup.
+
+### How do I ignore certain files?
+
+Edit the `getAllFiles()` method in `src/analyzer.ts` to add additional exclusion patterns.
+
+### What file types are analyzed?
+
+The analyzer checks: `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.md`, `.yaml`, `.yml` files.
+
+### How do I customize the report output?
+
+Edit `src/reportGenerator.ts` to modify the report format, sections, or styling.
+
+### Can I extend the rules further?
+
+Yes! The dynamic rule system is designed to be extended. Add rules to markdown files or implement custom checker methods in `DynamicRuleParser`.
+
+### What's the difference between the old and new rule system?
+
+The **old system** had rules hardcoded in `src/ruleParser.ts`. The **new system** reads rules from markdown files, making them easier to maintain and update without code changes.
+
+---
+
+## Notes
+
+- The analyzer stores temporary files in `.analyzer-temp` directory
+- Large repositories may take some time to analyze
+- The cleanup flag automatically removes temporary files after analysis
+- All violations are categorized by severity (error, warning, info)
+- Subdirectory analysis uses the same temporary directory as full repository analysis
+- Subdirectory paths are preserved in violation reporting
+- Rules are loaded once at startup and cached for performance
+
+## Future Enhancements
+
+- Support for custom rule configuration files
+- HTML report generation
+- Interactive CLI dashboard
+- Performance metrics and statistics
+- Integration with CI/CD pipelines
+- Custom rule plugins
+- Report comparison and trending
+- Support for private repository authentication
+- Multiple subdirectory analysis in single run
+- Ignore files/patterns per subdirectory
+- Cross-subdirectory dependency checks
+- Recursive subdirectory analysis
+
 ## License
 
 MIT
 
 ---
 
-**Version**: 1.1.0 (Consolidated Documentation with Subdirectory Support)  
+**Version**: 1.2.0 (Complete Consolidated Documentation with Dynamic Rule System)  
 **Date**: January 12, 2026  
-**Last Updated**: Complete documentation consolidation
+**Last Updated**: Complete documentation consolidation with dynamic rules
+**Build Status**: ✅ Clean (0 errors)
+**Rules Loaded**: 153 from markdown files

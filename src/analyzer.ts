@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { simpleGit } from 'simple-git';
 import { AnalysisResult, Violation } from './types.js';
-import { RuleParser } from './ruleParser.js';
+import { DynamicRuleParser } from './dynamicRuleParser.js';
 
 export class RepositoryAnalyzer {
   private tempDir: string;
@@ -178,15 +178,8 @@ export class RepositoryAnalyzer {
 
     const violations: Violation[] = [];
 
-    // Check directory structure
-    violations.push(
-      ...RuleParser.checkDirectoryStructure(
-        allFiles.map((f) => path.join(analysisPath, f))
-      )
-    );
-
-    // Check config files
-    violations.push(...RuleParser.checkConfigFiles(displayFiles));
+    // Initialize rule parser
+    DynamicRuleParser.initialize();
 
     // Analyze each file
     allFiles.forEach((file, index) => {
@@ -202,21 +195,8 @@ export class RepositoryAnalyzer {
       try {
         const content = fs.readFileSync(filePath, 'utf-8');
 
-        // Run all checks with display path
-        violations.push(
-          ...RuleParser.checkTypeScriptStandards(content, displayPath)
-        );
-        violations.push(...RuleParser.checkNamingConventions(content, displayPath));
-        violations.push(...RuleParser.checkComponentStructure(content, displayPath));
-        violations.push(
-          ...RuleParser.checkClientServerComponents(content, displayPath)
-        );
-        violations.push(...RuleParser.checkSitecoreFieldUsage(content, displayPath));
-        violations.push(...RuleParser.checkErrorHandling(content, displayPath));
-        violations.push(...RuleParser.checkConfiguration(content, displayPath));
-        violations.push(...RuleParser.checkImports(content, displayPath));
-        violations.push(...RuleParser.checkPerformance(content, displayPath));
-        violations.push(...RuleParser.checkSecurity(content, displayPath));
+        // Run all dynamic rules
+        violations.push(...DynamicRuleParser.checkContent(content, displayPath, displayFiles));
       } catch (error) {
         // Skip files that can't be read
       }
@@ -224,11 +204,14 @@ export class RepositoryAnalyzer {
 
     console.log(`\n\nAnalysis complete!\n`);
 
+    // Deduplicate violations - keep highest severity for each rule per file
+    const deduplicatedViolations = this.deduplicateViolations(violations);
+
     // Calculate summary
     const summary = {
-      errors: violations.filter((v) => v.severity === 'error').length,
-      warnings: violations.filter((v) => v.severity === 'warning').length,
-      info: violations.filter((v) => v.severity === 'info').length,
+      errors: deduplicatedViolations.filter((v) => v.severity === 'error').length,
+      warnings: deduplicatedViolations.filter((v) => v.severity === 'warning').length,
+      info: deduplicatedViolations.filter((v) => v.severity === 'info').length,
     };
 
     return {
@@ -237,9 +220,44 @@ export class RepositoryAnalyzer {
       subdirectoryPath: effectiveSubdirectory,
       analyzedAt: new Date().toISOString(),
       totalFilesAnalyzed: allFiles.length,
-      violations,
+      violations: deduplicatedViolations,
       summary,
     };
+  }
+
+  /**
+   * Deduplicate violations - keep only the highest severity for each rule per file
+   * Severity order: error > warning > info
+   */
+  private deduplicateViolations(violations: Violation[]): Violation[] {
+    const severityOrder: { [key: string]: number } = {
+      'error': 3,
+      'warning': 2,
+      'info': 1,
+    };
+
+    // Group by file and rule ID
+    const grouped: { [key: string]: Violation[] } = {};
+    violations.forEach((v) => {
+      const key = `${v.file}||${v.rule}`;
+      if (!grouped[key]) {
+        grouped[key] = [];
+      }
+      grouped[key].push(v);
+    });
+
+    // Keep only highest severity for each group
+    const deduped: Violation[] = [];
+    Object.values(grouped).forEach((group) => {
+      // Sort by severity (highest first)
+      const sorted = group.sort((a, b) => {
+        return (severityOrder[b.severity] || 0) - (severityOrder[a.severity] || 0);
+      });
+      // Keep only the first (highest severity)
+      deduped.push(sorted[0]);
+    });
+
+    return deduped;
   }
 
   /**
